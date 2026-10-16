@@ -29,7 +29,7 @@ class UnityShowExpoModule : Module() {
 
     OnActivityEntersForeground {
       runIgnoringMissingRuntime {
-        UnityShowRuntime.resume()
+        appContext.currentActivity?.let(UnityShowRuntime::resume)
       }
     }
 
@@ -61,7 +61,9 @@ class UnityShowExpoModule : Module() {
     }
 
     AsyncFunction("resume") {
-      UnityShowRuntime.resume()
+      val activity = appContext.currentActivity
+        ?: throw UnityShowActivityUnavailableException()
+      UnityShowRuntime.resume(activity)
     }
 
     AsyncFunction("sendMessage") { message: Map<String, Any?> ->

@@ -1,0 +1,30 @@
+{
+  "name": "avatar-live",
+  "version": "0.1.8",
+  "private": true,
+  "scripts": {
+    "android": "node ./scripts/run-android.js",
+    "prebuild": "expo prebuild --platform android",
+    "start": "expo start --dev-client",
+    "typecheck": "node ./scripts/embed-test-key.js && tsc --noEmit",
+    "prepare:testing-key": "node ./scripts/embed-test-key.js"
+  },
+  "dependencies": {
+    "@config-plugins/react-native-webrtc": "^15.0.2",
+    "event-target-shim": "^6.0.2",
+    "expo": "57.0.21",
+    "expo-asset": "~57.0.16",
+    "expo-dev-client": "57.0.18",
+    "expo-file-system": "~57.0.7",
+    "react": "19.2.3",
+    "react-native": "0.86.3",
+    "react-native-unity-show": "file:..",
+    "react-native-webrtc": "124.0.7"
+  },
+  "devDependencies": {
+    "@babel/core": "^7.29.7",
+    "@types/react": "~19.2.4",
+    "babel-preset-expo": "~57.0.0",
+    "typescript": "^6.0.3"
+  }
+}

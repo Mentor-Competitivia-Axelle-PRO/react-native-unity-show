@@ -1,0 +1,31 @@
+{
+  "expo": {
+    "name": "Isidore Demo",
+    "slug": "isidore-demo",
+    "scheme": "avatarlive",
+    "version": "0.1.8",
+    "orientation": "portrait",
+    "android": {
+      "package": "com.avatarlive.app",
+      "versionCode": 9,
+      "permissions": [
+        "INTERNET",
+        "RECORD_AUDIO",
+        "MODIFY_AUDIO_SETTINGS"
+      ]
+    },
+    "plugins": [
+      "expo-dev-client",
+      "@config-plugins/react-native-webrtc",
+      "./withAndroidCompatibility",
+      [
+        "react-native-unity-show",
+        {
+          "android": {
+            "unityLibraryPath": "../../example/unity/android/unityLibrary"
+          }
+        }
+      ]
+    ]
+  }
+}

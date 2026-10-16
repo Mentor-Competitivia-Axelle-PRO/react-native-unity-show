@@ -2,6 +2,7 @@ package com.reactnativeunityshow
 
 import android.app.Activity
 import android.content.Context
+import android.content.pm.ActivityInfo
 import android.os.Handler
 import android.os.Looper
 import android.view.View
@@ -31,6 +32,7 @@ internal object UnityShowRuntime {
   fun attachTo(container: ViewGroup, activity: Activity, source: Map<String, Any?>?) {
     runOnMain {
       val view = ensureUnityPlayer(activity)
+      activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
       val existingParent = view.parent as? ViewGroup
 
       if (existingParent !== container) {
@@ -52,6 +54,7 @@ internal object UnityShowRuntime {
       invokeUnityPlayerIfPresent("onStart")
       invokeUnityPlayerIfPresent("onResume")
       invokeUnityPlayerBooleanIfPresent("windowFocusChanged", true)
+      activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
       updateState("loaded", source?.get("initialScene") as? String)
       UnityShowEventBus.emitReady(resolveUnityVersion())
     }
@@ -72,9 +75,10 @@ internal object UnityShowRuntime {
     }
   }
 
-  fun resume() {
+  fun resume(activity: Activity) {
     runOnMain {
       invokeUnityPlayer("resume")
+      activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
       updateState("loaded")
     }
   }
@@ -133,8 +137,10 @@ internal object UnityShowRuntime {
   private fun ensureUnityPlayer(activity: Activity): View {
     unityView?.let { return it }
 
+    activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
     val playerClass = loadUnityPlayerClass()
     val player = createUnityPlayer(playerClass, activity)
+    activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
     val view = resolveUnityView(player)
 
     unityPlayer = player

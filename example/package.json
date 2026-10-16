@@ -3,7 +3,7 @@
   "version": "0.0.1",
   "private": true,
   "scripts": {
-    "android": "expo run:android",
+    "android": "node ./scripts/run-android.js",
     "ios": "expo run:ios",
     "prebuild": "expo prebuild",
     "start": "expo start --dev-client",
