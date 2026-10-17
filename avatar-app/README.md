@@ -1,6 +1,6 @@
 # Isidore Demo (Android)
 
-Isidore is a Unity avatar that coaches executives on how to speak in board meetings, presentations, negotiations, and difficult conversations. The Android app sends microphone audio to OpenAI Realtime, receives a text response, and produces speech and word timings on the device. It sends each WAV speech chunk with its text and timing marks to Unity's `AvatarRoot.QueueAudio`. Unity plays the audio and animates the face. `AvatarRoot.SetThinking` activates after the user stops speaking and ends when the avatar begins its response.
+Isidore is a Unity avatar that coaches executives on how to speak in board meetings, presentations, negotiations, and difficult conversations. The Android app sends microphone audio to OpenAI Realtime, receives a text response, and produces speech and estimated word timings on the device. It sends each WAV speech chunk with its text and timing marks to Unity's `AvatarRoot.QueueAudio`. Unity plays the audio and animates the face. `AvatarRoot.SetThinking` activates after the user stops speaking and ends when the avatar begins its response.
 
 ## Internal test build
 
@@ -9,7 +9,7 @@ Isidore is a Unity avatar that coaches executives on how to speak in board meeti
 3. Run `npx expo prebuild --platform android --no-install`, then build `:app:assembleRelease` from `android/` with the Android SDK and Unity OpenJDK installed.
 4. Install `android/app/build/outputs/apk/release/app-release.apk`. Open the app, allow microphone access when prompted, then speak.
 
-The app uses OpenAI Realtime for input understanding and response text, the speech API for WAV output, and transcription of that same WAV for word timings. An internet connection and an OpenAI API project with access to those models are required. Speech has extra latency because each chunk must be generated and aligned before Unity can play it.
+The app uses OpenAI Realtime for input understanding and response text and the speech API for WAV output. Word timings are estimated locally from the generated WAV duration so audio can play without a transcription request. Up to two speech segments are generated concurrently and queued to Unity in text order. An internet connection and an OpenAI API project with access to those models are required.
 
 ## Sharing
 

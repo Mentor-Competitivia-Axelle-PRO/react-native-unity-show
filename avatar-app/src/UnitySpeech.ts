@@ -1,4 +1,3 @@
-import * as FileSystem from 'expo-file-system/legacy';
 import { boostWavSpeech } from './WavVolume';
 
 export type SpeechTimepoint = {
@@ -14,8 +13,6 @@ export type UnityAudioPayload = {
   timepoints?: SpeechTimepoint[];
 };
 
-type TranscribedWord = { word?: string; start?: number; end?: number };
-
 type SpeechHooks = {
   onChunk(payload: UnityAudioPayload): Promise<void>;
   onFinished(): void;
@@ -23,6 +20,21 @@ type SpeechHooks = {
 };
 
 const BASE64_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+const MAX_CONCURRENT_SPEECH_REQUESTS = 2;
+
+type SpeechResult = { payload: UnityAudioPayload } | { error: unknown };
+type SpeechTurn = {
+  pending: string[];
+  jobs: Promise<SpeechResult>[];
+  requests: Set<AbortController>;
+  processing: boolean;
+  modelDone: boolean;
+  finished: boolean;
+};
+
+function newTurn(): SpeechTurn {
+  return { pending: [], jobs: [], requests: new Set(), processing: false, modelDone: false, finished: false };
+}
 
 function toBase64(bytes: Uint8Array): string {
   const parts: string[] = [];
@@ -68,33 +80,23 @@ function wavDuration(bytes: Uint8Array): number {
   return dataBytes / (sampleRate * 2);
 }
 
-function validTimepoints(words: TranscribedWord[] | undefined, duration: number): SpeechTimepoint[] | undefined {
+function estimatedTimepoints(text: string, duration: number): SpeechTimepoint[] | undefined {
+  const words = text.match(/[\p{L}\p{N}]+(?:['’\-][\p{L}\p{N}]+)*/gu);
   if (!words?.length) return undefined;
-  // Unity numbers marks against spoken words, so a split or punctuation-only
-  // transcription token would shift every following viseme.
-  if (words.some((word) =>
-    (word.word?.match(/[\p{L}\p{N}]+(?:['’\-][\p{L}\p{N}]+)*/gu) || []).length !== 1)) return undefined;
-  let previousStart = -1;
-  const points: SpeechTimepoint[] = [];
-  for (const [index, word] of words.entries()) {
-    const start = word.start;
-    const end = word.end;
-    if (!word.word?.trim() || typeof start !== 'number' || typeof end !== 'number' ||
-        !Number.isFinite(start) || !Number.isFinite(end) || start < 0 ||
-        start < previousStart || start >= end || start >= duration || end > duration + 0.05) return undefined;
-    points.push({ markName: `w${index}`, timeSeconds: start, endTimeSeconds: Math.min(end, duration) });
-    previousStart = start;
-  }
-  return points;
+  // The Speech API returns audio without word timestamps. Keep Unity's word
+  // marks available without holding playback for a second network request.
+  const weights = words.map((word) => Math.max(2, word.length));
+  const total = weights.reduce((sum, weight) => sum + weight, 0);
+  let elapsed = 0;
+  return weights.map((weight, index) => {
+    const start = duration * elapsed / total;
+    elapsed += weight;
+    return { markName: `w${index}`, timeSeconds: start, endTimeSeconds: duration * elapsed / total };
+  });
 }
 
 export class UnitySpeech {
-  private queue: string[] = [];
-  private processing = false;
-  private modelDone = false;
-  private generation = 0;
-  private request: AbortController | null = null;
-  private uploadTask: FileSystem.UploadTask | null = null;
+  private turn = newTurn();
 
   constructor(private readonly apiKey: string, private readonly hooks: SpeechHooks) {}
 
@@ -105,53 +107,71 @@ export class UnitySpeech {
   enqueue(text: string): void {
     const chunk = text.trim();
     if (!chunk) return;
-    this.queue.push(chunk);
-    void this.pump();
+    this.turn.pending.push(chunk);
+    this.schedule(this.turn);
   }
 
   finish(): void {
-    this.modelDone = true;
-    void this.pump();
+    this.turn.modelDone = true;
+    this.schedule(this.turn);
   }
 
   cancel(): void {
-    this.generation += 1;
-    this.request?.abort();
-    this.request = null;
-    void this.uploadTask?.cancelAsync().catch(() => {});
-    this.uploadTask = null;
-    this.queue = [];
-    this.modelDone = false;
+    const oldTurn = this.turn;
+    this.turn = newTurn();
+    oldTurn.requests.forEach((request) => request.abort());
   }
 
-  private async pump(): Promise<void> {
-    if (this.processing) return;
-    this.processing = true;
-    const turn = this.generation;
+  private schedule(turn: SpeechTurn): void {
+    if (turn !== this.turn) return;
+    while (turn.pending.length && turn.jobs.length < MAX_CONCURRENT_SPEECH_REQUESTS) {
+      const text = turn.pending.shift()!;
+      const request = new AbortController();
+      turn.requests.add(request);
+      // Handle failures immediately so a prefetched request cannot produce an
+      // unhandled rejection while an earlier segment is still being delivered.
+      const job = this.synthesize(text, request)
+        .then((payload): SpeechResult => ({ payload }), (error): SpeechResult => ({ error }))
+        .finally(() => turn.requests.delete(request));
+      turn.jobs.push(job);
+    }
+    void this.pump(turn);
+  }
+
+  private async pump(turn: SpeechTurn): Promise<void> {
+    if (turn.processing || turn !== this.turn) return;
+    turn.processing = true;
     try {
-      while (this.queue.length && turn === this.generation) {
-        const text = this.queue.shift()!;
-        const payload = await this.synthesizeAndAlign(text);
-        if (turn !== this.generation) return;
-        await this.hooks.onChunk(payload);
+      while (turn.jobs.length && turn === this.turn) {
+        const result = await turn.jobs[0];
+        if (turn !== this.turn) return;
+        turn.jobs.shift();
+        this.schedule(turn);
+        if ('error' in result) throw result.error;
+        await this.hooks.onChunk(result.payload);
       }
-      if (this.modelDone && turn === this.generation) this.hooks.onFinished();
-    } catch (error) {
-      if (turn === this.generation) {
-        this.queue = [];
-        this.hooks.onError(error instanceof Error ? error.message : 'Could not prepare Isidore’s speech.');
+      if (turn.modelDone && !turn.finished && turn === this.turn && !turn.pending.length) {
+        turn.finished = true;
         this.hooks.onFinished();
       }
+    } catch (error) {
+      if (turn === this.turn) {
+        turn.requests.forEach((request) => request.abort());
+        turn.pending = [];
+        turn.jobs = [];
+        this.hooks.onError(error instanceof Error ? error.message : 'Could not prepare Isidore’s speech.');
+        if (!turn.finished) {
+          turn.finished = true;
+          this.hooks.onFinished();
+        }
+      }
     } finally {
-      this.request = null;
-      this.processing = false;
-      if (turn !== this.generation && this.queue.length) void this.pump();
+      turn.processing = false;
+      if (turn === this.turn && turn.jobs.length) void this.pump(turn);
     }
   }
 
-  private async synthesizeAndAlign(text: string): Promise<UnityAudioPayload> {
-    const request = new AbortController();
-    this.request = request;
+  private async synthesize(text: string, request: AbortController): Promise<UnityAudioPayload> {
     const speech = await fetch('https://api.openai.com/v1/audio/speech', {
       method: 'POST',
       headers: { Authorization: `Bearer ${this.apiKey}`, 'Content-Type': 'application/json' },
@@ -168,39 +188,7 @@ export class UnitySpeech {
     const bytes = new Uint8Array(await speech.arrayBuffer());
     const duration = wavDuration(bytes);
     boostWavSpeech(bytes);
-    const base64 = toBase64(bytes);
-    if (!FileSystem.cacheDirectory) throw new Error('The device has no audio cache directory.');
-    const fileUri = `${FileSystem.cacheDirectory}isidore-${Date.now()}-${Math.random().toString(36).slice(2)}.wav`;
-    await FileSystem.writeAsStringAsync(fileUri, base64, { encoding: FileSystem.EncodingType.Base64 });
-    try {
-      const upload = FileSystem.createUploadTask('https://api.openai.com/v1/audio/transcriptions', fileUri, {
-        httpMethod: 'POST',
-        uploadType: FileSystem.FileSystemUploadType.MULTIPART,
-        fieldName: 'file',
-        mimeType: 'audio/wav',
-        headers: { Authorization: `Bearer ${this.apiKey}` },
-        parameters: {
-          model: 'whisper-1',
-          response_format: 'verbose_json',
-          'timestamp_granularities[]': 'word',
-          prompt: text,
-        },
-      });
-      this.uploadTask = upload;
-      const transcription = await upload.uploadAsync();
-      if (!transcription) throw new Error('OpenAI word alignment was interrupted.');
-      if (transcription.status < 200 || transcription.status >= 300) {
-        throw new Error(`OpenAI word alignment failed (${transcription.status}).`);
-      }
-      const result = JSON.parse(transcription.body) as { text?: string; words?: TranscribedWord[] };
-      const spokenText = result.words?.length
-        ? result.words.map((word) => word.word?.trim() || '').join(' ').replace(/\s+([,.!?;:])/g, '$1').trim()
-        : result.text?.trim() || text;
-      const timepoints = validTimepoints(result.words, duration);
-      return { format: 'wav', base64, text: spokenText, ...(timepoints ? { timepoints } : {}) };
-    } finally {
-      this.uploadTask = null;
-      await FileSystem.deleteAsync(fileUri, { idempotent: true }).catch(() => {});
-    }
+    const timepoints = estimatedTimepoints(text, duration);
+    return { format: 'wav', base64: toBase64(bytes), text, ...(timepoints ? { timepoints } : {}) };
   }
 }

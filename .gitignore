@@ -61,6 +61,7 @@ avatar-app/dist-check/
 .npm-avatar-cache/
 .yarn-avatar-cache/
 .gradle-avatar-home/
+.avatar-build-tmp/
 
 # node.js
 #

@@ -4,8 +4,11 @@ import {
   RTCSessionDescription,
   type MediaStream,
 } from 'react-native-webrtc';
+import { setCommunicationSpeaker } from 'react-native-unity-show';
 
 export type VoiceState = 'disconnected' | 'connecting' | 'ready' | 'listening' | 'thinking' | 'speaking';
+const MIN_SPEECH_SEGMENT_LENGTH = 60;
+const MAX_SPEECH_SEGMENT_LENGTH = 180;
 type VoiceCallbacks = {
   onState(state: VoiceState): void;
   onTurnStart(): void;
@@ -109,6 +112,9 @@ export class RealtimeVoice {
       const answer = await sdpResponse.text();
       this.assertOpen();
       await connection.setRemoteDescription(new RTCSessionDescription({ type: 'answer', sdp: answer }));
+      await setCommunicationSpeaker(true).catch((error) => {
+        console.warn('Could not route avatar audio to the speaker:', error);
+      });
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Could not connect.';
       this.close();
@@ -161,6 +167,7 @@ export class RealtimeVoice {
     this.channel?.close();
     this.connection?.close();
     this.microphone?.getTracks().forEach((track) => track.stop());
+    void setCommunicationSpeaker(false).catch(() => {});
     this.channel = null;
     this.connection = null;
     this.microphone = null;
@@ -234,10 +241,17 @@ export class RealtimeVoice {
 
   private flushSpeechSegments(force: boolean): void {
     while (this.pendingSpeechText.trim()) {
-      const punctuation = /[.!?;:](?=\s|$)/.exec(this.pendingSpeechText);
-      let cut = punctuation ? punctuation.index + 1 : -1;
-      if (cut < 0 && this.pendingSpeechText.length > 140) {
-        cut = this.pendingSpeechText.lastIndexOf(' ', 140);
+      let cut = -1;
+      for (const punctuation of this.pendingSpeechText.matchAll(/[.!?;:](?=\s|$)/g)) {
+        const boundary = punctuation.index! + 1;
+        if (boundary >= MIN_SPEECH_SEGMENT_LENGTH && boundary <= MAX_SPEECH_SEGMENT_LENGTH) {
+          cut = boundary;
+          break;
+        }
+        if (boundary > MAX_SPEECH_SEGMENT_LENGTH) break;
+      }
+      if (cut < 0 && this.pendingSpeechText.length > MAX_SPEECH_SEGMENT_LENGTH) {
+        cut = this.pendingSpeechText.lastIndexOf(' ', MAX_SPEECH_SEGMENT_LENGTH);
       }
       if (cut < 0) {
         if (!force) return;

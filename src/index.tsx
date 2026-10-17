@@ -112,6 +112,7 @@ type UnityShowBridgeNativeModule = Partial<{
   pause(): Promise<void>;
   resume(): Promise<void>;
   sendMessage(message: UnityShowMessage): Promise<void>;
+  setCommunicationSpeaker(enabled: boolean): Promise<void>;
   addListener(eventName: string): void;
   removeListeners(count: number): void;
 }> &
@@ -122,7 +123,8 @@ type UnityShowBridgeMethod =
   | 'unload'
   | 'pause'
   | 'resume'
-  | 'sendMessage';
+  | 'sendMessage'
+  | 'setCommunicationSpeaker';
 
 type UnityShowBridgeCallable = (...args: unknown[]) => Promise<void>;
 
@@ -245,7 +247,7 @@ function findUnityBridgeMethod(methodName: UnityShowBridgeMethod) {
 
 async function callUnityBridge(
   methodName: UnityShowBridgeMethod,
-  ...args: [UnityShowSource?] | [] | [UnityShowMessage]
+  ...args: [UnityShowSource?] | [] | [UnityShowMessage] | [boolean]
 ): Promise<void> {
   const { nativeModule, method } = findUnityBridgeMethod(methodName);
 
@@ -313,6 +315,10 @@ export function resumeUnity(): Promise<void> {
 
 export function sendMessage(message: UnityShowMessage): Promise<void> {
   return callUnityBridge('sendMessage', message);
+}
+
+export function setCommunicationSpeaker(enabled: boolean): Promise<void> {
+  return callUnityBridge('setCommunicationSpeaker', enabled);
 }
 
 export function addUnityEventListener<EventName extends UnityShowEventName>(

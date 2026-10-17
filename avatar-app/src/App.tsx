@@ -1,4 +1,5 @@
 import * as React from 'react';
+import * as Network from 'expo-network';
 import {
   ActivityIndicator,
   Pressable,
@@ -17,14 +18,28 @@ import { UnitySpeech } from './UnitySpeech';
 import { EMBEDDED_API_KEY } from './embeddedKey.generated';
 
 const unitySource = { projectId: 'isidore-demo', initialScene: 'Main' };
+const OFFLINE_MESSAGE = 'No internet connection. Turn on Wi-Fi or mobile data to talk with Isidore.';
+
+function isOffline(state: Network.NetworkState): boolean {
+  return state.isConnected === false || state.isInternetReachable === false;
+}
+
+function readableError(message: string): string {
+  return /fetch failed|network request failed|unknownhostexception|unable to resolve host|network is unreachable/i.test(message)
+    ? 'Connection lost. Check your Wi-Fi or mobile data, then try again.'
+    : message;
+}
 
 export default function App() {
+  const networkState = Network.useNetworkState();
+  const offline = isOffline(networkState);
   const [voiceState, setVoiceState] = React.useState<VoiceState>('disconnected');
   const [microphoneOn, setMicrophoneOn] = React.useState(true);
   const [avatarStatus, setAvatarStatus] = React.useState('Loading avatar');
   const [unityReady, setUnityReady] = React.useState(false);
   const [error, setError] = React.useState('');
   const voice = React.useRef<RealtimeVoice | null>(null);
+  const connectionGeneration = React.useRef(0);
   const speech = React.useRef<UnitySpeech | null>(null);
   const unityReadyRef = React.useRef(false);
   const pendingAudioChunks = React.useRef(0);
@@ -70,7 +85,7 @@ export default function App() {
         synthesisDone.current = true;
         completeIfSilent();
       },
-      onError: setError,
+      onError: (message) => setError(readableError(message)),
     });
     speech.current = pipeline;
     const client = new RealtimeVoice({
@@ -101,11 +116,11 @@ export default function App() {
         setThinking(false);
       },
       onError: (message) => {
-        setError(message);
+        setError(readableError(message));
         client.setAssistantSpeaking(false);
         turnActive.current = false;
         responseStarted.current = false;
-        setVoiceState('ready');
+        setVoiceState('disconnected');
         setThinking(false);
       },
     });
@@ -154,7 +169,17 @@ export default function App() {
   }, [completeIfSilent, sendUnity, setThinking]);
 
   const connect = React.useCallback(async () => {
+    const generation = connectionGeneration.current;
     setError('');
+    try {
+      if (isOffline(await Network.getNetworkStateAsync())) {
+        if (generation === connectionGeneration.current) setError(OFFLINE_MESSAGE);
+        return;
+      }
+    } catch {
+      // If the network state cannot be read, let the connection attempt decide.
+    }
+    if (generation !== connectionGeneration.current) return;
     try {
       await voice.current?.connect(EMBEDDED_API_KEY);
     } catch {
@@ -163,10 +188,18 @@ export default function App() {
   }, []);
 
   React.useEffect(() => {
-    if (unityReady) void connect();
-  }, [connect, unityReady]);
+    if (!unityReady) return;
+    if (offline) {
+      connectionGeneration.current += 1;
+      voice.current?.close();
+      setError('');
+    } else {
+      void connect();
+    }
+  }, [connect, offline, unityReady]);
 
-  const connected = voiceState !== 'disconnected' && voiceState !== 'connecting';
+  const connected = !offline && voiceState !== 'disconnected' && voiceState !== 'connecting';
+  const displayedError = offline ? OFFLINE_MESSAGE : error;
 
   return (
     <View style={styles.screen}>
@@ -193,10 +226,10 @@ export default function App() {
           <Text style={styles.avatarBadgeText}>{avatarStatus}</Text>
         </View>}
         {!connected && <View style={styles.preparing}>
-          {!error && <ActivityIndicator color="#000000" />}
-          <Text style={styles.preparingText}>{error || 'Preparing conversation…'}</Text>
-          {!!error && <Pressable onPress={connect} accessibilityRole="button" style={styles.retryButton}>
-            <Text style={styles.retryText}>Retry connection</Text>
+          {!displayedError && <ActivityIndicator color="#000000" />}
+          <Text style={styles.preparingText}>{displayedError || 'Preparing conversation…'}</Text>
+          {!!displayedError && <Pressable onPress={connect} accessibilityRole="button" style={styles.retryButton}>
+            <Text style={styles.retryText}>Try again</Text>
           </Pressable>}
         </View>}
         {connected && <>

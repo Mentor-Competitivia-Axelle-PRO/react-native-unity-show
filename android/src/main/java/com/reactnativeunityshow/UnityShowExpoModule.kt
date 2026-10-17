@@ -1,5 +1,9 @@
 package com.reactnativeunityshow
 
+import android.content.Context
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
+import android.os.Build
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 
@@ -68,6 +72,28 @@ class UnityShowExpoModule : Module() {
 
     AsyncFunction("sendMessage") { message: Map<String, Any?> ->
       UnityShowRuntime.sendMessage(message)
+    }
+
+    AsyncFunction("setCommunicationSpeaker") { enabled: Boolean ->
+      val context = appContext.reactContext
+        ?: throw UnityShowRuntimeException("Android context is unavailable.")
+      val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        if (enabled) {
+          val speaker = audioManager.availableCommunicationDevices.firstOrNull {
+            it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
+          } ?: throw UnityShowRuntimeException("The built-in speaker is unavailable.")
+          if (!audioManager.setCommunicationDevice(speaker)) {
+            throw UnityShowRuntimeException("Android rejected the speaker audio route.")
+          }
+        } else {
+          audioManager.clearCommunicationDevice()
+        }
+      } else {
+        @Suppress("DEPRECATION")
+        audioManager.isSpeakerphoneOn = enabled
+      }
     }
 
     View(UnityShowView::class) {
