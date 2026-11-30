@@ -112,6 +112,9 @@ type UnityShowBridgeNativeModule = Partial<{
   pause(): Promise<void>;
   resume(): Promise<void>;
   sendMessage(message: UnityShowMessage): Promise<void>;
+  setCommunicationSpeaker(enabled: boolean): Promise<void>;
+  beginRemotePcm(): Promise<void>;
+  endRemotePcm(interrupted: boolean): Promise<void>;
   addListener(eventName: string): void;
   removeListeners(count: number): void;
 }> &
@@ -122,7 +125,10 @@ type UnityShowBridgeMethod =
   | 'unload'
   | 'pause'
   | 'resume'
-  | 'sendMessage';
+  | 'sendMessage'
+  | 'setCommunicationSpeaker'
+  | 'beginRemotePcm'
+  | 'endRemotePcm';
 
 type UnityShowBridgeCallable = (...args: unknown[]) => Promise<void>;
 
@@ -199,9 +205,25 @@ const UnityShowUserAgent = NativeModules.UnityShowUserAgent
       }
     );
 
-const NativeUnityShowView = UIManager.getViewManagerConfig?.(UNITY_SHOW_VIEW_NAME)
-  ? requireNativeComponent<UnityShowNativeViewProps>(UNITY_SHOW_VIEW_NAME)
-  : null;
+// Expo Modules and legacy React Native register native views differently.
+// Prefer the Expo adapter, while retaining compatibility with older hosts.
+function loadNativeUnityShowView(): React.ComponentType<UnityShowNativeViewProps> | null {
+  if (UnityShowExpo && ExpoModulesCoreModule?.requireNativeViewManager) {
+    try {
+      return ExpoModulesCoreModule.requireNativeViewManager<UnityShowNativeViewProps>(
+        'UnityShowExpo'
+      );
+    } catch {
+      // Fall through to the legacy React Native view manager.
+    }
+  }
+
+  return UIManager.getViewManagerConfig?.(UNITY_SHOW_VIEW_NAME)
+    ? requireNativeComponent<UnityShowNativeViewProps>(UNITY_SHOW_VIEW_NAME)
+    : null;
+}
+
+const NativeUnityShowView = loadNativeUnityShowView();
 
 function getUnityBridgeModules(): UnityShowBridgeNativeModule[] {
   return [UnityShowExpo, LegacyUnityShow].filter(
@@ -229,7 +251,7 @@ function findUnityBridgeMethod(methodName: UnityShowBridgeMethod) {
 
 async function callUnityBridge(
   methodName: UnityShowBridgeMethod,
-  ...args: [UnityShowSource?] | [] | [UnityShowMessage]
+  ...args: [UnityShowSource?] | [] | [UnityShowMessage] | [boolean]
 ): Promise<void> {
   const { nativeModule, method } = findUnityBridgeMethod(methodName);
 
@@ -297,6 +319,18 @@ export function resumeUnity(): Promise<void> {
 
 export function sendMessage(message: UnityShowMessage): Promise<void> {
   return callUnityBridge('sendMessage', message);
+}
+
+export function setCommunicationSpeaker(enabled: boolean): Promise<void> {
+  return callUnityBridge('setCommunicationSpeaker', enabled);
+}
+
+export function beginRemotePcm(): Promise<void> {
+  return callUnityBridge('beginRemotePcm');
+}
+
+export function endRemotePcm(interrupted = false): Promise<void> {
+  return callUnityBridge('endRemotePcm', interrupted);
 }
 
 export function addUnityEventListener<EventName extends UnityShowEventName>(
