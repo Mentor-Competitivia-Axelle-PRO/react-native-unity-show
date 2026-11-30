@@ -1,0 +1,7 @@
+The NODE_ENV environment variable is required but was not specified. Ensure the project is bundled with Expo CLI or NODE_ENV is set. Using only .env.local and .env
+Note: /Users/davidedoh/Desktop/WORK/react-native-unity-show/example/unity/android/unityLibrary/src/main/java/com/unity3d/player/UnityPlayerActivity.java uses or overrides a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+Note: Some input files use or override a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+Note: /Users/davidedoh/Desktop/WORK/react-native-unity-show/android/src/main/java/com/reactnativeunityshow/UnityShowPackage.java uses or overrides a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.

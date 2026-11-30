@@ -9,9 +9,7 @@
       "package": "com.avatarlive.app",
       "versionCode": 9,
       "permissions": [
-        "INTERNET",
-        "RECORD_AUDIO",
-        "MODIFY_AUDIO_SETTINGS"
+        "INTERNET"
       ]
     },
     "plugins": [

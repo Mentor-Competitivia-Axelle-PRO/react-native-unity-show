@@ -8,6 +8,10 @@ const DEPENDENCY_MARKER =
   '@generated react-native-unity-show Android 7 desugaring dependency';
 const MIN_SDK_MARKER =
   '@generated react-native-unity-show Unity minimum Android SDK';
+const UNITY_ABI_MARKER =
+  '@generated react-native-unity-show Unity Android ABIs';
+const UNITY_LIBRARY_PACKAGING_MARKER =
+  '@generated react-native-unity-show compressed Unity native libraries';
 
 module.exports = function withAndroidCompatibility(config) {
   return withAppBuildGradle(config, (modConfig) => {
@@ -33,6 +37,21 @@ module.exports = function withAndroidCompatibility(config) {
         /^(\s*)minSdkVersion rootProject\.ext\.minSdkVersion$/m,
         (_, indentation) =>
           `${indentation}// ${MIN_SDK_MARKER}\n${indentation}minSdkVersion 26`
+      );
+    }
+
+    if (!contents.includes(UNITY_ABI_MARKER)) {
+      contents = contents.replace(
+        /defaultConfig\s*\{/,
+        (match) =>
+          `${match}\n        // ${UNITY_ABI_MARKER}\n        ndk { abiFilters "armeabi-v7a", "arm64-v8a" }`
+      );
+    }
+
+    if (!contents.includes(UNITY_LIBRARY_PACKAGING_MARKER)) {
+      contents = contents.replace(
+        /useLegacyPackaging enableLegacyPackaging\.toBoolean\(\)/,
+        `// ${UNITY_LIBRARY_PACKAGING_MARKER}\n            useLegacyPackaging true`
       );
     }
 

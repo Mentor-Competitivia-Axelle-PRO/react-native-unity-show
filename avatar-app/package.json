@@ -20,7 +20,7 @@
     "react": "19.2.3",
     "react-native": "0.86.3",
     "react-native-unity-show": "file:..",
-    "react-native-webrtc": "124.0.7"
+    "react-native-webrtc": "^124.0.7"
   },
   "devDependencies": {
     "@babel/core": "^7.29.7",

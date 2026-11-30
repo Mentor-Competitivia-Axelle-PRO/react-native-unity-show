@@ -113,6 +113,8 @@ type UnityShowBridgeNativeModule = Partial<{
   resume(): Promise<void>;
   sendMessage(message: UnityShowMessage): Promise<void>;
   setCommunicationSpeaker(enabled: boolean): Promise<void>;
+  beginRemotePcm(): Promise<void>;
+  endRemotePcm(interrupted: boolean): Promise<void>;
   addListener(eventName: string): void;
   removeListeners(count: number): void;
 }> &
@@ -124,7 +126,9 @@ type UnityShowBridgeMethod =
   | 'pause'
   | 'resume'
   | 'sendMessage'
-  | 'setCommunicationSpeaker';
+  | 'setCommunicationSpeaker'
+  | 'beginRemotePcm'
+  | 'endRemotePcm';
 
 type UnityShowBridgeCallable = (...args: unknown[]) => Promise<void>;
 
@@ -319,6 +323,14 @@ export function sendMessage(message: UnityShowMessage): Promise<void> {
 
 export function setCommunicationSpeaker(enabled: boolean): Promise<void> {
   return callUnityBridge('setCommunicationSpeaker', enabled);
+}
+
+export function beginRemotePcm(): Promise<void> {
+  return callUnityBridge('beginRemotePcm');
+}
+
+export function endRemotePcm(interrupted = false): Promise<void> {
+  return callUnityBridge('endRemotePcm', interrupted);
 }
 
 export function addUnityEventListener<EventName extends UnityShowEventName>(

@@ -70,6 +70,7 @@ android {
 }
 
 repositories {
+    maven { url uri("$projectDir/webrtc-pcm-repo") }
     mavenLocal()
     google()
     mavenCentral()
@@ -77,4 +78,5 @@ repositories {
 
 dependencies {
     implementation "com.facebook.react:react-android"
+    compileOnly "org.jitsi:webrtc:124.0.0"
 }

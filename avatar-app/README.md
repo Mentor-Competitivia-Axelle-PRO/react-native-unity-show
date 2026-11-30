@@ -1,18 +1,22 @@
 # Isidore Demo (Android)
 
-Isidore is a Unity avatar that coaches executives on how to speak in board meetings, presentations, negotiations, and difficult conversations. The Android app sends microphone audio to OpenAI Realtime, receives a text response, and produces speech and estimated word timings on the device. It sends each WAV speech chunk with its text and timing marks to Unity's `AvatarRoot.QueueAudio`. Unity plays the audio and animates the face. `AvatarRoot.SetThinking` activates after the user stops speaking and ends when the avatar begins its response.
+Isidore is a Unity avatar for realtime executive communication practice. The React Native app opens an authenticated WebRTC session through `https://isidore-v2v-api.fly.dev/v1/avatar/realtime/calls`, streams the microphone as a WebRTC audio track, and plays the agent's remote audio track immediately. It does not record a WAV, perform frontend speech-to-text, call `/v1/avatar/turn`, or call OpenAI directly.
+
+Server VAD detects learner speech and silence. Realtime data-channel events drive the listening, thinking, and speaking UI states. The backend's `select_avatar_expression` tool is mapped to the Unity scene's enabled `friendly`, `reassuring`, and `persuasive` cues. The backend keeps the OpenAI key server-side.
 
 ## Internal test build
 
-1. Put the internal test OpenAI key in the ignored `.local-openai-key.backup` file as `OPENAI_API_KEY=...`.
-2. Run `npm install`, then `npm run typecheck` to generate the ignored `src/embeddedKey.generated.ts` module and check the TypeScript.
+1. Set `VOICE_SERVICE_TOKEN` in the environment, or put it in the ignored `.local-voice-service-token` file as `VOICE_SERVICE_TOKEN=...`.
+2. Run `npm install`, then `npm run typecheck`. The typecheck script generates the ignored `src/embeddedVoiceService.generated.ts` module.
 3. Run `npx expo prebuild --platform android --no-install`, then build `:app:assembleRelease` from `android/` with the Android SDK and Unity OpenJDK installed.
-4. Install `android/app/build/outputs/apk/release/app-release.apk`. Open the app, allow microphone access when prompted, then speak.
+4. Install the release APK, allow microphone access, and speak naturally after the realtime connection becomes ready. The microphone button mutes or unmutes the live audio track; there is no send button.
 
-The app uses OpenAI Realtime for input understanding and response text and the speech API for WAV output. Word timings are estimated locally from the generated WAV duration so audio can play without a transcription request. Up to two speech segments are generated concurrently and queued to Unity in text order. An internet connection and an OpenAI API project with access to those models are required.
+## Signaling and media
 
-## Sharing
+The app creates a complete SDP offer and sends it with the bounded scenario, VAD controls, and `avatar_cues: true` to the company API. The SDP answer is applied to the peer connection. After negotiation, microphone and agent audio plus Realtime events flow directly through WebRTC. Transcript persistence is disabled for this demo session.
 
-This APK is for internal testing. The embedded key can be extracted from an APK. Rotate it before wider distribution and move key handling to a short-lived token service for a public release. No local session server is used in this test build.
+## Sharing and security
 
-The compiled Unity export is at `../example/unity/android/unityLibrary`. A compatibility bridge at `../android/src/main/java/com/azesmwayreactnativeunity/ReactNativeUnityViewManager.java` forwards Unity's existing `ready`, `audioStart`, `audioEnd`, and `audioError` messages into React Native. If the original Unity project is re-exported, retain the `AvatarRoot` methods and the audio payload contract.
+Embedding `VOICE_SERVICE_TOKEN` is suitable only for an internal test build. The company API treats it as a trusted service credential, and it can be extracted from an APK. A production app should obtain a short-lived, product-authenticated signaling credential instead of shipping this token.
+
+The compiled Unity export is at `../example/unity/android/unityLibrary`. The React Native layer sends user-speaking, thinking, TTS, transcript, and expression cues to `AvatarRoot` while WebRTC handles realtime audio playback.

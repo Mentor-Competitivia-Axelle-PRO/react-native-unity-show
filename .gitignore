@@ -34,6 +34,7 @@ project.xcworkspace
 .classpath
 .cxx
 .gradle
+**/.gradle-local/
 .idea
 .project
 .settings
@@ -48,6 +49,26 @@ example/ios/Pods
 example/android/
 example/ios/
 
+# Unity generated project data and local build outputs
+**/[Ll]ibrary/
+**/[Tt]emp/
+**/[Oo]bj/
+**/[Bb]uild/
+**/[Bb]uilds/
+**/[Ll]ogs/
+**/[Uu]ser[Ss]ettings/
+**/MemoryCaptures/
+**/Recordings/
+*.apk
+*.aab
+*.unitypackage
+
+# Local build logs and generated output artifacts
+**/build-logs/
+android-build.log
+example/android-build.log
+output/
+
 # User-provided Unity exports for local integration tests
 example/unity/
 avatar-app/android/
@@ -57,6 +78,8 @@ avatar-app/.env
 avatar-app/server/.env
 avatar-app/.local-openai-key.backup
 avatar-app/src/embeddedKey.generated.ts
+avatar-app/.local-voice-service-token
+avatar-app/src/embeddedVoiceService.generated.ts
 avatar-app/dist-check/
 .npm-avatar-cache/
 .yarn-avatar-cache/

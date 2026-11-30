@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<metadata>
+  <groupId>org.jitsi</groupId>
+  <artifactId>webrtc</artifactId>
+  <versioning>
+    <latest>124.0.0</latest>
+    <release>124.0.0</release>
+    <versions><version>124.0.0</version></versions>
+  </versioning>
+</metadata>

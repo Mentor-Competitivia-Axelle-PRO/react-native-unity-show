@@ -1,0 +1,10 @@
+Note: Some input files use or override a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+Note: /Users/davidedoh/Desktop/WORK/react-native-unity-show/avatar-app/node_modules/react-native-webrtc/android/src/main/java/com/oney/WebRTCModule/StringUtils.java uses unchecked or unsafe operations.
+Note: Recompile with -Xlint:unchecked for details.
+Note: Some input files use or override a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+Note: /Users/davidedoh/Desktop/WORK/react-native-unity-show/android/src/main/java/com/reactnativeunityshow/UnityShowPackage.java uses or overrides a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+Note: /Users/davidedoh/Desktop/WORK/react-native-unity-show/example/unity/android/unityLibrary/src/main/java/com/unity3d/player/UnityPlayerActivity.java uses or overrides a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.

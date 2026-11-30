@@ -7,6 +7,7 @@ const {
   withAppBuildGradle,
   withDangerousMod,
   withGradleProperties,
+  withProjectBuildGradle,
   withPodfile,
   withSettingsGradle,
 } = require('@expo/config-plugins');
@@ -38,6 +39,13 @@ function withUnityShow(config, options = {}) {
 }
 
 function withUnityShowAndroid(config, options) {
+  config = withProjectBuildGradle(config, (modConfig) => {
+    modConfig.modResults.contents = updateAndroidProjectBuildGradle(
+      modConfig.modResults.contents
+    );
+    return modConfig;
+  });
+
   config = withSettingsGradle(config, (modConfig) => {
     modConfig.modResults.contents = updateAndroidSettingsGradle(
       modConfig.modResults.contents,
@@ -104,6 +112,26 @@ function withUnityShowAndroid(config, options) {
   ]);
 
   return config;
+}
+
+function updateAndroidProjectBuildGradle(contents) {
+  const repository = [
+    'maven {',
+    '  url "$rootDir/../node_modules/react-native-unity-show/android/webrtc-pcm-repo"',
+    '  content { includeGroup "org.jitsi" }',
+    '}',
+  ].join('\n');
+
+  if (contents.includes('react-native-unity-show/android/webrtc-pcm-repo')) {
+    return contents;
+  }
+
+  const repositoriesPattern = /(allprojects\s*\{[\s\S]*?repositories\s*\{)/;
+  if (!repositoriesPattern.test(contents)) {
+    throw new Error('Could not find allprojects.repositories in Android build.gradle.');
+  }
+
+  return contents.replace(repositoriesPattern, `$1\n    ${repository.replace(/\n/g, '\n    ')}`);
 }
 
 function updateUnityAndroidBuildGradle(contents) {
