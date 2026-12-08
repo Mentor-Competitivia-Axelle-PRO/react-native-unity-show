@@ -53,7 +53,7 @@ internal class UnityShowView(context: Context, appContext: AppContext) :
       if (paused) {
         UnityShowRuntime.pause()
       } else {
-        UnityShowRuntime.resume()
+        appContext.currentActivity?.let(UnityShowRuntime::resume)
       }
     } catch (exception: Exception) {
       dispatchError("ERR_UNITY_LIFECYCLE", exception.message, true)
